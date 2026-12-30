@@ -146,6 +146,18 @@ The tag push triggers the build + multi-arch publish automatically. See
 [DESIGN.md → Versioning & releases](DESIGN.md#versioning--releases) for the full
 scheme and CI wiring.
 
+## License notices
+
+The final image includes `/licenses/` with the project license, component
+breakdown, and third-party notices. Tailscale's `LICENSE` and the license
+texts of the Go runtime and linked Go modules are collected during the build
+(see `scripts/collect-go-licenses.sh`), so they follow version bumps
+automatically.
+
+The static files in `licenses/` (BusyBox, musl, MPL-2.0, CA certificates, and
+the overview `README.md`) are maintained in the repository. Re-check them
+when bumping BusyBox, Alpine/musl, or the CA certificate package.
+
 ## Validating CI configs locally
 
 ```sh

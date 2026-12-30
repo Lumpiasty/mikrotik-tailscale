@@ -1,4 +1,24 @@
 # syntax=docker/dockerfile:1.29.0@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+
+# Copyright (C) 2026  Arkadiusz Dzięgielewski
+
+# This file is part of mikrotik-tailscale
+
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 # =============================================================================
 # Multi-architecture build
 # =============================================================================
@@ -52,6 +72,13 @@ RUN git clone --depth 1 --branch ${TAILSCALE_VERSION} \
     https://github.com/tailscale/tailscale.git /src/tailscale
 
 WORKDIR /src/tailscale
+
+# License/notice assembly. Static texts (project GPL, BusyBox, musl, CA
+# bundle) are copied from the build context; Tailscale's BSD-3-Clause text and
+# the linked Go module notices are added during/after the Go build below.
+COPY scripts/collect-go-licenses.sh /usr/local/bin/collect-go-licenses.sh
+COPY COPYING /out/licenses/GPL-3.0-or-later.txt
+COPY licenses/ /out/licenses/
 
 # Inject a stderr verbosity filter into the tailscaled package.
 #
@@ -239,14 +266,17 @@ RUN mkdir -p /out && \
       esac; \
     fi && \
     echo "Cross-compiling: GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH} GOARM=${GOARM}" && \
-    CGO_ENABLED=0 GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH} GOARM=${GOARM} \
+    export CGO_ENABLED=0 GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH} GOARM=${GOARM} && \
     go build \
       -tags "${TAGS}" \
       -gcflags="all=-l" \
       -ldflags="-s -w" \
       -trimpath \
       -o /out/tailscale.combined \
-      ./cmd/tailscaled
+      ./cmd/tailscaled && \
+    sh /usr/local/bin/collect-go-licenses.sh \
+      /out/licenses/Go-Third-Party-Notices.txt "${TAGS}" && \
+    cp LICENSE /out/licenses/Tailscale-BSD-3-Clause.txt
 
 # Compress with UPX LZMA.
 # Expected: ~14 MB raw → ~3.8 MB compressed (with -gcflags=all=-l)
@@ -440,18 +470,29 @@ FROM scratch
 # build-system-only rebuild. Defaults to "dev" for local builds.
 ARG OCI_VERSION=dev
 
+# Source commit/revision injected by CI at release time (defaults to "dev" for
+# local builds). Used for provenance and the corresponding-source pointer.
+ARG OCI_REVISION=dev
+
 # OCI image annotations. org.opencontainers.image.version is the canonical place
 # for the release version and is what the router reads back from the registry.
 LABEL org.opencontainers.image.title="mikrotik-tailscale" \
       org.opencontainers.image.description="Minimal Tailscale image for MikroTik RouterOS Container" \
       org.opencontainers.image.source="https://gitea.lumpiasty.xyz/lumpiasty/mikrotik-tailscale" \
-      org.opencontainers.image.version="${OCI_VERSION}"
+      org.opencontainers.image.version="${OCI_VERSION}" \
+      org.opencontainers.image.revision="${OCI_REVISION}" \
+      org.opencontainers.image.licenses="GPL-3.0-or-later"
 
 # Custom static busybox + applet symlinks (provides /bin/sh and utilities)
 COPY --from=busybox /rootfs/ /
 
 # CA certificates (needed to reach Tailscale coordination server)
 COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
+
+# License texts and third-party notices (also copied from the build context in
+# the builder stage; Tailscale's BSD notice and Go module notices are collected
+# there for the exact versions being built).
+COPY --from=builder /out/licenses/ /licenses/
 
 # Combined Tailscale binary + its argv[0] symlinks, in a single layer (built in
 # the builder stage to avoid overlayfs copy-up duplicating the binary — see the
