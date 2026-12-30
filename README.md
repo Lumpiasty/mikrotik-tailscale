@@ -73,6 +73,27 @@ ARMv5 (hEX Refresh / hAP ax S) is **not** supported — see
 | `patches/` | Source files injected into the Tailscale tree at build time (stderr verbosity filter) |
 | `build.sh` | Build all/one arch, optionally export per-arch tarballs |
 | `routeros/update-tailscale.rsc` | RouterOS auto-update script (digest compare + recreate) |
+| `licenses/` | Image license texts and component/source breakdown (shipped at `/licenses/`) |
+| `scripts/` | Build helpers (collects Go runtime and dependency license notices) |
 | `.woodpecker/` | CI: Renovate cron, release tagging, multi-arch publish |
 | `renovate.json` | Dependency-update rules |
 | `docs/` | Tutorial and design docs |
+
+## License
+
+The project code in this repository — Dockerfile, build scripts,
+configuration, patches, and RouterOS script — is licensed under
+[GPL-3.0-or-later](COPYING).
+
+Published images are an aggregate that also contains components under other
+licenses: Tailscale and its linked Go dependencies (BSD-3-Clause and other
+libraries), BusyBox (GPL-2.0-only), musl (MIT), and the Mozilla CA
+certificate bundle (MPL-2.0 AND MIT). Every image ships the full license and
+notice texts under `/licenses/`, with the component breakdown in
+[`licenses/README.md`](licenses/README.md).
+
+The corresponding source for a published image is this repository at the
+release tag recorded in its `org.opencontainers.image.version` label
+(`org.opencontainers.image.revision` records the source commit), together
+with the exact upstream Tailscale and BusyBox versions pinned by the
+Dockerfile at that tag.
